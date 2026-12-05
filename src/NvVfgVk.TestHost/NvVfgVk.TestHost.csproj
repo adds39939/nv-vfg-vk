@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>NvVfgVk.TestHost</RootNamespace>
+    <AssemblyName>nvvfg-testhost</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Vulkan\NvVfgVk.Vulkan.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NvVfgVk.Layer.Tests" />
+  </ItemGroup>
+
+</Project>

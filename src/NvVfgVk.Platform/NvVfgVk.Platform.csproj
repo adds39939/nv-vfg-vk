@@ -1,0 +1,18 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Platform</RootNamespace>
+    <AssemblyName>NvVfgVk.Platform</AssemblyName>
+    <!-- LibraryImport generates unsafe marshalling stubs. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NvVfgVk.Platform.Tests" />
+  </ItemGroup>
+
+</Project>

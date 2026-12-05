@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Sources.V4l2</RootNamespace>
+    <AssemblyName>NvVfgVk.Sources.V4l2</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Cuda\NvVfgVk.Cuda.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Platform\NvVfgVk.Platform.csproj" />
+    <!-- The RGB frame history (FrameHistory: preallocated CUDA buffers, a Ready event each, release with the last
+         reader's GPU point) is the file source's; a capture source uses the same one and the same protocol. Nothing of
+         FFmpeg is loaded by this reference. -->
+    <ProjectReference Include="..\NvVfgVk.Sources.File\NvVfgVk.Sources.File.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The layout test reads every declared offset and constant; the source tests reach counters and test hooks. -->
+    <InternalsVisibleTo Include="NvVfgVk.Sources.V4l2.Tests" />
+  </ItemGroup>
+
+</Project>

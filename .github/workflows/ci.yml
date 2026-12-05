@@ -1,0 +1,188 @@
+name: CI
+
+on:
+  push:
+    branches: [master]
+  pull_request:
+  # The release workflow runs all of this first, for the version its tag names, and publishes the archive it keeps.
+  workflow_call:
+    inputs:
+      version:
+        description: The version to build, as the release's tag says it without the v (1.0.0). Left out, Directory.Build.props says.
+        type: string
+        required: false
+        default: ''
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: true
+  DOTNET_CLI_TELEMETRY_OPTOUT: true
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: true
+
+jobs:
+  build-test:
+    name: Build and test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    # A clean run takes a few minutes; a hung test must not hold a runner for the 6-hour default.
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      - name: Build
+        run: dotnet build NvVfgVk.slnx -c Release
+
+      - name: Test
+        run: dotnet test NvVfgVk.slnx -c Release --no-build
+
+  native-aot:
+    name: NativeAOT publish and the layer through a loader (linux-x64)
+    runs-on: ubuntu-latest
+    needs: build-test
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-dotnet@v6
+        with:
+          dotnet-version: 10.0.x
+
+      # clang and zlib for NativeAOT; the loader and Mesa's software device so that the layer is loaded by a real
+      # loader here (a hosted runner has no GPU and no display).
+      - name: Install prerequisites
+        run: >
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends
+          clang zlib1g-dev libvulkan1 mesa-vulkan-drivers
+
+      - name: Publish
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          version=(${VERSION:+"-p:Version=$VERSION"})
+          dotnet publish src/NvVfgVk.Cli -c Release -r linux-x64 "${version[@]}"
+          dotnet publish src/NvVfgVk.Layer -c Release -r linux-x64 "${version[@]}"
+          dotnet publish src/NvVfgVk.TestHost -c Release -r linux-x64 "${version[@]}"
+
+      - name: Smoke test the native binary
+        run: |
+          nvvfg=artifacts/publish/NvVfgVk.Cli/release_linux-x64/nvvfg
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          export XDG_STATE_HOME="$RUNNER_TEMP/state"
+          "$nvvfg" --version
+          "$nvvfg" simulate --source-fps 60 --display-hz 120 --duration-s 30 --check
+          "$nvvfg" simulate --source-fps 30 --display-hz 120 --duration-s 30 --check
+          "$nvvfg" simulate --source-fps 59.94 --display-hz 120 --duration-s 30 --check
+          "$nvvfg" simulate --source-fps 60 --display-hz 120 --clock vrr --duration-s 30 --check
+          "$nvvfg" player-settings > /dev/null
+          "$nvvfg" settings path
+          "$nvvfg" settings keys > /dev/null
+          "$nvvfg" settings set vfg.multiplier 3
+          "$nvvfg" settings set --game vkcube vfg.quality high
+          "$nvvfg" settings show | grep -q '"multiplier": 3'
+          "$nvvfg" settings unset vfg.multiplier
+          # A hosted runner has no NVIDIA GPU, SDK or display: doctor must say so and exit 1, not crash.
+          "$nvvfg" doctor && exit 1 || test $? -eq 1
+
+      # Install for a made-up user, let the loader find the layer where install put it, and remove it again.
+      - name: Install, load and uninstall the layer
+        run: |
+          nvvfg=artifacts/publish/NvVfgVk.Cli/release_linux-x64/nvvfg
+          testhost=artifacts/publish/NvVfgVk.TestHost/release_linux-x64/nvvfg-testhost
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/config"
+          export XDG_DATA_HOME="$RUNNER_TEMP/data"
+          export XDG_STATE_HOME="$RUNNER_TEMP/state"
+          "$nvvfg" doctor | grep -q "the layer is not installed"
+          # The layer alone: the archive's install below installs the SDK the archive includes, as a user's does.
+          "$nvvfg" install --no-sdk
+          test -f "$XDG_DATA_HOME/nv-vfg-vk/libVkLayer_nvvfgvk.so"
+          test -f "$XDG_DATA_HOME/vulkan/implicit_layer.d/nvvfgvk.x86_64.json"
+          NV_VFG_VK=1 NV_VFG_VK_LOG=1 "$testhost" --cycles 3 --no-window 2> layer.txt
+          cat layer.txt
+          grep -q "instance 3 destroyed (0 live)" layer.txt
+          "$testhost" --cycles 3 --no-window 2> off.txt
+          # (A check that a text is absent is in parentheses: bash's -e passes over a failed command negated with !.)
+          (! grep -q "nvvfg\[" off.txt)
+          "$nvvfg" uninstall
+          test ! -e "$XDG_DATA_HOME/nv-vfg-vk"
+          test ! -e "$XDG_DATA_HOME/vulkan/implicit_layer.d/nvvfgvk.x86_64.json"
+
+      # NVIDIA's package that the archive's Video Frame Generation libraries come from (423 MiB), downloaded once for
+      # the version scripts/bundle-vfg.py pins, and checked every time.
+      - name: Keep NVIDIA's package between runs
+        uses: actions/cache@v6
+        with:
+          path: artifacts/cache/vfg
+          key: vfg-${{ hashFiles('scripts/bundle-vfg.py') }}
+
+      # The archive a release is: made from what was published above, with NVIDIA's Video Frame Generation libraries
+      # and their licence terms under sdk/ and nothing of NVIDIA's anywhere else, and enough in it to go from an
+      # unpacked directory to a layer the loader loads, by the install guide's commands.
+      - name: Make the release archive and install from it
+        env:
+          VERSION: ${{ inputs.version }}
+        run: |
+          nvvfg=artifacts/publish/NvVfgVk.Cli/release_linux-x64/nvvfg
+          version="${VERSION:-$("$nvvfg" --version | awk '{print $2}' | cut -d+ -f1)}"
+          # The tool knows the version it is released as.
+          "$nvvfg" --version | grep -q "^nvvfg $version+"
+          archive=$(scripts/make-release.sh "$version")
+          test "$(basename "$archive")" = "nv-vfg-vk-$version-linux-x64.tar.gz"
+          cat "$archive.sha256"
+          tar -tzf "$archive" | sort > contents.txt
+          cat contents.txt
+          grep -v "^nv-vfg-vk-$version-linux-x64/sdk/" contents.txt > outside.txt
+          (! grep -Ei 'VideoFX|nvVFX|NVCVImage|nvngx|nvidia|libcud|libnpp|cudnn|\.pdf$' outside.txt)
+          test "$(grep -c -v '/$' outside.txt)" -eq 9
+          # The 12 libraries Video Frame Generation loads, NVIDIA's 5 files of licence terms, and the notice their
+          # model licence asks for.
+          test "$(grep -c -E '/sdk/.*[^/]$' contents.txt)" -eq 18
+          grep -q '/sdk/VideoFX/features/nvvfxvideoframegeneration/license/Notice.txt$' contents.txt
+          mkdir "$RUNNER_TEMP/unpacked" && tar -xzf "$archive" -C "$RUNNER_TEMP/unpacked"
+          cd "$RUNNER_TEMP/unpacked/nv-vfg-vk-$version-linux-x64"
+          # The install guide names this version's archive, and no placeholder is left in it.
+          grep -q "^# Installing nv-vfg-vk $version$" INSTALL.md
+          grep -q "tar xf nv-vfg-vk-$version-linux-x64.tar.gz" INSTALL.md
+          (! grep -q '<version>' INSTALL.md)
+          export XDG_CONFIG_HOME="$RUNNER_TEMP/release/config"
+          export XDG_DATA_HOME="$RUNNER_TEMP/release/data"
+          export XDG_STATE_HOME="$RUNNER_TEMP/release/state"
+          export XDG_CACHE_HOME="$RUNNER_TEMP/release/cache"
+          # Run by a script, install installs nothing until NVIDIA's licence terms are accepted, and says how.
+          ./nvvfg install < /dev/null > refused.txt 2>&1 && exit 1 || test $? -eq 1
+          cat refused.txt
+          grep -q "nvvfg install --accept-nvidia-license" refused.txt
+          test ! -e "$XDG_DATA_HOME/nv-vfg-vk"
+          # Accepted: the layer, and what Video Frame Generation loads under the home directory with NVIDIA's terms.
+          ./nvvfg install --accept-nvidia-license > install.txt 2>&1 || { cat install.txt; exit 1; }
+          cat install.txt
+          test -x "$XDG_DATA_HOME/nv-vfg-vk/nvvfg"
+          test -f "$XDG_DATA_HOME/nv-vfg-vk/cimgui.so"
+          sdk="$XDG_DATA_HOME/nv-vfg-vk/sdk/VideoFX"
+          test -f "$sdk/lib/libVideoFX.so"
+          test -f "$sdk/external/cuda/lib/libcudart.so.12"
+          test -f "$sdk/features/nvvfxvideoframegeneration/lib/libnvVFXVideoFrameGeneration.so"
+          test -f "$sdk/features/nvvfxvideoframegeneration/license/NVIDIA-Software-License-Agreement-2025.05.05.pdf"
+          test -f "$sdk/features/nvvfxvideoframegeneration/license/Notice.txt"
+          NV_VFG_VK=1 NV_VFG_VK_LOG=1 "$GITHUB_WORKSPACE/artifacts/publish/NvVfgVk.TestHost/release_linux-x64/nvvfg-testhost" --cycles 2 --no-window 2> layer.txt
+          grep -q "instance 2 destroyed (0 live)" layer.txt
+          "$XDG_DATA_HOME/nv-vfg-vk/nvvfg" uninstall
+          test ! -e "$XDG_DATA_HOME/nv-vfg-vk"
+
+      - name: Keep the release archive
+        uses: actions/upload-artifact@v7
+        with:
+          name: nv-vfg-vk-linux-x64
+          path: |
+            artifacts/release/*.tar.gz
+            artifacts/release/*.tar.gz.sha256
+          if-no-files-found: error

@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Audio</RootNamespace>
+    <AssemblyName>NvVfgVk.Audio</AssemblyName>
+    <!-- LibraryImport stubs, the PipeWire structures and the real-time callbacks work on native memory. -->
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Platform\NvVfgVk.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests drive the delay line's pure parts, read every interop layout and constant, and build test streams. -->
+    <InternalsVisibleTo Include="NvVfgVk.Audio.Tests" />
+  </ItemGroup>
+
+</Project>

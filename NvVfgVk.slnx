@@ -1,0 +1,43 @@
+<Solution>
+  <Folder Name="/Solution Items/">
+    <File Path=".editorconfig" />
+    <File Path="Directory.Build.props" />
+    <File Path="Directory.Packages.props" />
+    <File Path="global.json" />
+    <File Path="nuget.config" />
+    <File Path="README.md" />
+    <File Path=".github/workflows/ci.yml" />
+  </Folder>
+  <Folder Name="/src/">
+    <Project Path="src/NvVfgVk.Core/NvVfgVk.Core.csproj" />
+    <Project Path="src/NvVfgVk.Cli/NvVfgVk.Cli.csproj" />
+    <Project Path="src/NvVfgVk.Cuda/NvVfgVk.Cuda.csproj" />
+    <Project Path="src/NvVfgVk.Platform/NvVfgVk.Platform.csproj" />
+    <Project Path="src/NvVfgVk.Vulkan/NvVfgVk.Vulkan.csproj" />
+    <Project Path="src/NvVfgVk.CudaVulkan/NvVfgVk.CudaVulkan.csproj" />
+    <Project Path="src/NvVfgVk.Vfx/NvVfgVk.Vfx.csproj" />
+    <Project Path="src/NvVfgVk.Sources.File/NvVfgVk.Sources.File.csproj" />
+    <Project Path="src/NvVfgVk.Pipeline/NvVfgVk.Pipeline.csproj" />
+    <Project Path="src/NvVfgVk.Generation/NvVfgVk.Generation.csproj" />
+    <Project Path="src/NvVfgVk.Sources.V4l2/NvVfgVk.Sources.V4l2.csproj" />
+    <Project Path="src/NvVfgVk.Audio/NvVfgVk.Audio.csproj" />
+    <Project Path="src/NvVfgVk.Input/NvVfgVk.Input.csproj" />
+    <Project Path="src/NvVfgVk.Overlay/NvVfgVk.Overlay.csproj" />
+    <Project Path="src/NvVfgVk.Layer/NvVfgVk.Layer.csproj" />
+    <Project Path="src/NvVfgVk.TestHost/NvVfgVk.TestHost.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/NvVfgVk.Core.Tests/NvVfgVk.Core.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Cuda.Tests/NvVfgVk.Cuda.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Gpu.Tests/NvVfgVk.Gpu.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Platform.Tests/NvVfgVk.Platform.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Vulkan.Tests/NvVfgVk.Vulkan.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Vfx.Tests/NvVfgVk.Vfx.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Generation.Tests/NvVfgVk.Generation.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Layer.Tests/NvVfgVk.Layer.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Sources.File.Tests/NvVfgVk.Sources.File.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Pipeline.Tests/NvVfgVk.Pipeline.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Sources.V4l2.Tests/NvVfgVk.Sources.V4l2.Tests.csproj" />
+    <Project Path="tests/NvVfgVk.Audio.Tests/NvVfgVk.Audio.Tests.csproj" />
+  </Folder>
+</Solution>

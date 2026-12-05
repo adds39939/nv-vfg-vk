@@ -1,0 +1,24 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Pipeline</RootNamespace>
+    <AssemblyName>NvVfgVk.Pipeline</AssemblyName>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Platform\NvVfgVk.Platform.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Cuda\NvVfgVk.Cuda.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Vulkan\NvVfgVk.Vulkan.csproj" />
+    <ProjectReference Include="..\NvVfgVk.CudaVulkan\NvVfgVk.CudaVulkan.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Vfx\NvVfgVk.Vfx.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Sources.File\NvVfgVk.Sources.File.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Sources.V4l2\NvVfgVk.Sources.V4l2.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The tests drive the threads' pure parts (display grid, miss attribution) and read internal counters. -->
+    <InternalsVisibleTo Include="NvVfgVk.Pipeline.Tests" />
+  </ItemGroup>
+
+</Project>

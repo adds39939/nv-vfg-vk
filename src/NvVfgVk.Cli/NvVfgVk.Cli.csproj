@@ -1,0 +1,42 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>NvVfgVk.Cli</RootNamespace>
+    <AssemblyName>nvvfg</AssemblyName>
+    <PublishAot>true</PublishAot>
+    <OptimizationPreference>Speed</OptimizationPreference>
+    <ServerGarbageCollection>false</ServerGarbageCollection>
+    <!-- Concurrent (background) GC stays on: GcLatencyScope's SustainedLowLatency during playback needs it.
+         Only the test projects turn it off, for exact per-thread allocation counters. -->
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Platform\NvVfgVk.Platform.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Cuda\NvVfgVk.Cuda.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Vulkan\NvVfgVk.Vulkan.csproj" />
+    <ProjectReference Include="..\NvVfgVk.CudaVulkan\NvVfgVk.CudaVulkan.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Vfx\NvVfgVk.Vfx.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Sources.File\NvVfgVk.Sources.File.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Pipeline\NvVfgVk.Pipeline.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Audio\NvVfgVk.Audio.csproj" />
+  </ItemGroup>
+
+  <!-- The layer's manifest, which 'nvvfg install' fills in with where it put the library. -->
+  <ItemGroup>
+    <EmbeddedResource Include="..\..\native\layer\nvvfgvk.json.in" LogicalName="NvVfgVk.Cli.LayerManifest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NvVfgVk.Core.Tests" />
+    <InternalsVisibleTo Include="NvVfgVk.Platform.Tests" />
+    <InternalsVisibleTo Include="NvVfgVk.Gpu.Tests" />
+    <InternalsVisibleTo Include="NvVfgVk.Vfx.Tests" />
+    <InternalsVisibleTo Include="NvVfgVk.Sources.File.Tests" />
+    <InternalsVisibleTo Include="NvVfgVk.Pipeline.Tests" />
+    <InternalsVisibleTo Include="NvVfgVk.Sources.V4l2.Tests" />
+    <InternalsVisibleTo Include="NvVfgVk.Audio.Tests" />
+  </ItemGroup>
+
+</Project>

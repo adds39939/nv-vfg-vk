@@ -1,0 +1,27 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Vulkan</RootNamespace>
+    <AssemblyName>NvVfgVk.Vulkan</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Vortice.Vulkan" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+  </ItemGroup>
+
+  <!-- Checked-in SPIR-V (regenerate with native/shaders/build.sh), so a build needs no shader compiler. -->
+  <ItemGroup>
+    <!-- The layer's menu shaders (menu.*) are beside these and are NvVfgVk.Overlay's. -->
+    <EmbeddedResource Include="..\..\native\shaders\spirv\*.spv" Exclude="..\..\native\shaders\spirv\menu.*.spv" LogicalName="NvVfgVk.Vulkan.Shaders.%(Filename)%(Extension)" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NvVfgVk.Vulkan.Tests" />
+  </ItemGroup>
+
+</Project>

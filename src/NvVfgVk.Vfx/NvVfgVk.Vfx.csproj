@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Vfx</RootNamespace>
+    <AssemblyName>NvVfgVk.Vfx</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- The NVIDIA VFX SDK is never referenced here: it is proprietary, lives outside the repository (lib/ in a dev
+       checkout, /usr/local/VideoFX when installed) and is loaded at run time from a configurable directory (VfxSdk). -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Cuda\NvVfgVk.Cuda.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NvVfgVk.Vfx.Tests" />
+    <!-- Frame generation in the layer runs VfgEffect itself, on its own stream and buffers. -->
+    <InternalsVisibleTo Include="NvVfgVk.Generation" />
+  </ItemGroup>
+
+</Project>

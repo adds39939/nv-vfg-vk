@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>nv-vfg-vk</title>
+  <defs>
+    <linearGradient id="background" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#1c2130"/>
+      <stop offset="1" stop-color="#0c0e14"/>
+    </linearGradient>
+    <radialGradient id="glow" cx="168" cy="128" r="120" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#76b900" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#76b900" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="real" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#6b7280"/>
+      <stop offset="1" stop-color="#454b57"/>
+    </linearGradient>
+    <linearGradient id="generated" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#d8ff8a"/>
+      <stop offset="0.45" stop-color="#76b900"/>
+      <stop offset="1" stop-color="#4d7a00"/>
+    </linearGradient>
+    <clipPath id="tile">
+      <rect x="8" y="8" width="240" height="240" rx="56"/>
+    </clipPath>
+  </defs>
+
+  <rect x="8" y="8" width="240" height="240" rx="56" fill="url(#background)"/>
+  <circle cx="168" cy="128" r="120" fill="url(#glow)" clip-path="url(#tile)"/>
+
+  <!-- The frame the game drew: dull, with short motion lines behind it. -->
+  <g stroke="#4f5562" stroke-width="11" stroke-linecap="round">
+    <line x1="30" y1="102" x2="40" y2="102"/>
+    <line x1="24" y1="128" x2="40" y2="128"/>
+    <line x1="30" y1="154" x2="40" y2="154"/>
+  </g>
+  <circle cx="82" cy="128" r="34" fill="url(#real)"/>
+
+  <!-- The frames made after it, on the way to the next one: brighter each time. -->
+  <circle cx="122" cy="128" r="34" fill="#76b900" fill-opacity="0.3"/>
+  <circle cx="156" cy="128" r="34" fill="#76b900" fill-opacity="0.55"/>
+  <circle cx="190" cy="128" r="38" fill="url(#generated)"/>
+</svg>

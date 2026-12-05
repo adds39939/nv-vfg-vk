@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Sources.File</RootNamespace>
+    <AssemblyName>NvVfgVk.Sources.File</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Cuda\NvVfgVk.Cuda.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Platform\NvVfgVk.Platform.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <!-- The layout test reads every declared offset; the source tests reach the decoder's counters and test hooks. -->
+    <InternalsVisibleTo Include="NvVfgVk.Sources.File.Tests" />
+  </ItemGroup>
+
+</Project>

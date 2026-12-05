@@ -1,0 +1,29 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Generation</RootNamespace>
+    <AssemblyName>NvVfgVk.Generation</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- Frame generation inside a game's process: a swapchain the layer stands in for, whose frames are copied into
+       memory CUDA shares, given to VFG, and shown with the frames VFG makes between them. Everything Vulkan goes
+       through the chain's dispatch tables (NvVfgVk.Vulkan.Dispatch), never the loader's entry points. -->
+
+  <ItemGroup>
+    <PackageReference Include="Vortice.Vulkan" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Cuda\NvVfgVk.Cuda.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Platform\NvVfgVk.Platform.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Vfx\NvVfgVk.Vfx.csproj" />
+    <ProjectReference Include="..\NvVfgVk.Vulkan\NvVfgVk.Vulkan.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NvVfgVk.Generation.Tests" />
+  </ItemGroup>
+
+</Project>

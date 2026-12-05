@@ -1,0 +1,32 @@
+# Build output
+artifacts/
+[Bb]in/
+[Oo]bj/
+[Pp]ublish/
+*.nupkg
+*.snupkg
+
+# NVIDIA VFX SDK binaries (proprietary, downloaded locally, never committed)
+/lib/
+
+# Frame dumps and other local outputs (nvvfg bench vfg-quality writes out/vfg-quality)
+/out/
+
+# Test results and coverage
+TestResults/
+*.trx
+coverage*.xml
+*.coverage
+
+# IDE and editor state
+.vs/
+.vscode/
+.idea/
+*.user
+*.suo
+*.swp
+*~
+.DS_Store
+
+# Local agent state (worktrees)
+/.claude/

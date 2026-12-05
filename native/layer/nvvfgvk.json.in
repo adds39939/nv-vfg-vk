@@ -1,0 +1,21 @@
+{
+  "file_format_version": "1.2.1",
+  "layer": {
+    "name": "VK_LAYER_NVVFGVK_frame_generation",
+    "type": "GLOBAL",
+    "library_path": "@LIBRARY_PATH@",
+    "library_arch": "64",
+    "api_version": "1.4.0",
+    "implementation_version": "1",
+    "description": "nv-vfg-vk: frame generation with NVIDIA Video Frame Generation",
+    "functions": {
+      "vkNegotiateLoaderLayerInterfaceVersion": "vkNegotiateLoaderLayerInterfaceVersion"
+    },
+    "enable_environment": {
+      "NV_VFG_VK": "1"
+    },
+    "disable_environment": {
+      "DISABLE_NV_VFG_VK": "1"
+    }
+  }
+}

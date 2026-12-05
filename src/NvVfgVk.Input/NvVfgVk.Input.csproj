@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <PropertyGroup>
+    <RootNamespace>NvVfgVk.Input</RootNamespace>
+    <AssemblyName>NvVfgVk.Input</AssemblyName>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+  </PropertyGroup>
+
+  <!-- libwayland-client and libxcb are never referenced here: they are found at run time, in the game's process
+       (WaylandClient, Xcb), and a machine without them has no listener, not an error. -->
+
+  <ItemGroup>
+    <ProjectReference Include="..\NvVfgVk.Core\NvVfgVk.Core.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="NvVfgVk.Input.Tests" />
+  </ItemGroup>
+
+</Project>
