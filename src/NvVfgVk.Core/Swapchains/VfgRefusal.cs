@@ -42,6 +42,12 @@ public enum VfgRefusal
 
     /// <summary>The process was started with <c>NV_VFG_VK_PASS_THROUGH=1</c>: the layer is loaded and does nothing.</summary>
     PassThrough,
+
+    /// <summary>
+    /// The pictures are HDR: the game's own HDR, or nv-hdr-vk's when it is nearer the game than this layer. Frame
+    /// generation takes SDR.
+    /// </summary>
+    Hdr,
 }
 
 /// <summary>What the game asked of a swapchain, as far as deciding about frame generation goes.</summary>
@@ -51,13 +57,15 @@ public enum VfgRefusal
 /// <param name="ArrayLayers">Layers per image.</param>
 /// <param name="HasUnsupportedFlags">Protected, split-instance or any flag the layer does not know, or a shared present mode.</param>
 /// <param name="HasUnknownStructure">The create info's chain has a structure the layer does not know.</param>
+/// <param name="IsHdr">The pictures are in an HDR colour space (HDR10, HLG, scRGB and the like).</param>
 public readonly record struct SwapchainRequest(
     bool FormatSupported,
     int Width,
     int Height,
     int ArrayLayers,
     bool HasUnsupportedFlags,
-    bool HasUnknownStructure);
+    bool HasUnknownStructure,
+    bool IsHdr = false);
 
 public static class VfgRefusals
 {
@@ -69,7 +77,7 @@ public static class VfgRefusals
     [
         VfgRefusal.None, VfgRefusal.NotImplemented, VfgRefusal.UnsupportedFormat, VfgRefusal.Layered,
         VfgRefusal.UnsupportedFlags, VfgRefusal.UnknownStructure, VfgRefusal.BadExtent, VfgRefusal.NoDeviceSupport,
-        VfgRefusal.NoSdk, VfgRefusal.SdkFailed, VfgRefusal.SetupFailed, VfgRefusal.PassThrough,
+        VfgRefusal.NoSdk, VfgRefusal.SdkFailed, VfgRefusal.SetupFailed, VfgRefusal.PassThrough, VfgRefusal.Hdr,
     ];
 
     /// <summary>
@@ -80,7 +88,7 @@ public static class VfgRefusals
     {
         if (!request.FormatSupported)
         {
-            return VfgRefusal.UnsupportedFormat;
+            return request.IsHdr ? VfgRefusal.Hdr : VfgRefusal.UnsupportedFormat;
         }
 
         if (request.ArrayLayers != 1)
@@ -121,6 +129,7 @@ public static class VfgRefusals
         VfgRefusal.SdkFailed => "sdk-failed",
         VfgRefusal.SetupFailed => "setup-failed",
         VfgRefusal.PassThrough => "pass-through",
+        VfgRefusal.Hdr => "hdr",
         _ => "unknown",
     };
 
@@ -154,6 +163,7 @@ public static class VfgRefusals
     {
         VfgRefusal.NoSdk => "Run nvvfg install with a release's sdk/ beside it, or set NV_VFG_VK_SDK to the SDK's directory.",
         VfgRefusal.SdkFailed => "nvvfg doctor says why the SDK cannot be used.",
+        VfgRefusal.Hdr => "Switch the game's own HDR off. With nv-hdr-vk, start the game with the launch options nvvfg doctor gives, which put nv-hdr-vk below this layer.",
         _ => "",
     };
 
@@ -175,6 +185,7 @@ public static class VfgRefusals
         VfgRefusal.SdkFailed => "The VFX SDK could not be loaded, or Video Frame Generation could not be set up; the log says why.",
         VfgRefusal.SetupFailed => "Creating the layer's own images or swapchain failed; the log has the Vulkan error.",
         VfgRefusal.PassThrough => "NV_VFG_VK_PASS_THROUGH is set: the layer is loaded and does nothing.",
+        VfgRefusal.Hdr => "The pictures are HDR, and Video Frame Generation is given SDR only.",
         _ => "Unknown.",
     };
 }

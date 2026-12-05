@@ -445,6 +445,12 @@ internal static class DoctorCommand
                     + (beside.Count > 0 ? $"; {string.Join(", ", beside)} {(beside.Count == 1 ? "is" : "are")} in this one's directory, where the order is the directory's" : string.Empty);
             report.Ok($"other implicit layers here: {string.Join(", ", names.Take(MaxLayersListed))}{(names.Count > MaxLayersListed ? $" and {names.Count - MaxLayersListed} more" : "")}. {order}");
         }
+
+        if (names.Contains(LayerInstall.HdrLayerName))
+        {
+            report.Note($"nv-hdr-vk is installed too. For both in one game, frames generated first and each of them converted to HDR, its launch options: {LayerInstall.WithHdrLaunchOptions}. "
+                + "Turned on by their own variables, which of the two is nearer the game is chance, and below nv-hdr-vk this layer gets HDR pictures and generates no frames");
+        }
     }
 
     private const int MaxLayersListed = 12;

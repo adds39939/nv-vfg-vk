@@ -147,7 +147,8 @@ internal static unsafe class SwapchainHooks
             (int)Math.Min(info->imageArrayLayers, int.MaxValue),
             ((uint)info->flags & ~(MutableFormatFlag | DeferredAllocationFlag | PassedFlags)) != 0
                 || info->presentMode is VkPresentModeKHR.SharedDemandRefresh or VkPresentModeKHR.SharedContinuousRefresh,
-            unknown != 0);
+            unknown != 0,
+            IsHdr(info->imageColorSpace));
         var refusal = VfgRefusals.OfRequest(request);
         if (refusal == VfgRefusal.UnknownStructure)
         {
@@ -181,6 +182,13 @@ internal static unsafe class SwapchainHooks
     }
 
     /// <summary>The formats frames are generated in: 8 bits a channel of RGBA or BGRA, and 10 bits of SDR as A2B10G10R10 (<see cref="FrameGenSwapchain.PixelFormatOf"/>).</summary>
+    /// <summary>
+    /// An HDR colour space: the game's own HDR, or the HDR10 swapchain nv-hdr-vk makes of the game's when it is nearer
+    /// the game than this layer.
+    /// </summary>
+    internal static bool IsHdr(VkColorSpaceKHR colorSpace) => colorSpace is VkColorSpaceKHR.Hdr10St2084EXT or VkColorSpaceKHR.Hdr10HlgEXT
+        or VkColorSpaceKHR.ExtendedSrgbLinearEXT or VkColorSpaceKHR.ExtendedSrgbNonLinearEXT or VkColorSpaceKHR.Bt2020LinearEXT;
+
     internal static bool TakesFormat(VkFormat format, VkColorSpaceKHR colorSpace) =>
         colorSpace == VkColorSpaceKHR.SrgbNonLinear && FrameGenSwapchain.PixelFormatOf(format) != PixelFormat.Unknown;
 

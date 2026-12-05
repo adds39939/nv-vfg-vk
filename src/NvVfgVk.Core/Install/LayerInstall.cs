@@ -11,6 +11,19 @@ public static class LayerInstall
     /// <summary>The layer's name to the Vulkan loader.</summary>
     public const string LayerName = "VK_LAYER_NVVFGVK_frame_generation";
 
+    /// <summary>nv-hdr-vk's layer, which converts SDR to HDR: with both, it goes below this one.</summary>
+    public const string HdrLayerName = "VK_LAYER_NVHDRVK_sdr_to_hdr";
+
+    /// <summary>
+    /// A game's launch options for this layer and nv-hdr-vk's at once: frames are generated from the game's, and
+    /// nv-hdr-vk converts each of them to HDR. Turned on by their own variables, which of the two is nearer the game is
+    /// chance: the loader takes implicit layers in the order the file system lists their manifests, and inside the Steam
+    /// Runtime's container every manifest is in one directory. A layer named in <c>VK_INSTANCE_LAYERS</c> goes below
+    /// every implicit one, in the order named, so nv-hdr-vk named there is always below this one; what the variable
+    /// held before (layers the user names for every game) follows it.
+    /// </summary>
+    public const string WithHdrLaunchOptions = $"{EnableVariable}=1 VK_INSTANCE_LAYERS={HdrLayerName}:$VK_INSTANCE_LAYERS %command%";
+
     public const string LibraryFileName = "libVkLayer_nvvfgvk.so";
 
     /// <summary>

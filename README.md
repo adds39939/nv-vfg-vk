@@ -74,6 +74,24 @@ nvvfg ctl set vfg.quality high         # in the game that is running now
 `NV_VFG_VK_ENABLED`, `NV_VFG_VK_MULTIPLIER`, `NV_VFG_VK_QUALITY` and
 `NV_VFG_VK_SHOT_CHANGE_DETECTION` set them for one launch, in launch options.
 
+## With nv-hdr-vk
+
+[nv-hdr-vk](https://github.com/adds39939/nv-hdr-vk) turns a game's SDR picture into HDR. With both,
+frames are generated first and each of them is then converted to HDR. These launch options keep
+that order:
+
+```sh
+NV_VFG_VK=1 VK_INSTANCE_LAYERS=VK_LAYER_NVHDRVK_sdr_to_hdr:$VK_INSTANCE_LAYERS %command%
+```
+
+With `NV_VFG_VK=1 NV_HDR_VK=1` instead, which of the two comes first is chance, and with nv-hdr-vk
+first no frames are generated. `$VK_INSTANCE_LAYERS` keeps any layers you name there for every
+game. A Windows game also needs what nv-hdr-vk needs for HDR, such as `PROTON_ENABLE_WAYLAND=1`.
+
+<p align="center">
+  <a href="https://github.com/adds39939/nv-hdr-vk"><img src="assets/check-out-nv-hdr-vk.svg" alt="Check out nv-hdr-vk: RTX HDR for Linux" width="311" height="104"></a>
+</p>
+
 ## Capture cards and video files
 
 ```sh
@@ -122,9 +140,6 @@ To install what you built, with the VFX SDK from NVIDIA's developer site:
 The tests that need an NVIDIA graphics card, a display, the SDK in `lib/`, FFmpeg or a capture card
 skip without them. The layer's tests run what was published, and say what to publish when it is
 older than its source.
-
-To release, tag a version: `git tag v1.0.0 && git push origin v1.0.0`. The Release workflow builds
-and tests it, then publishes it with the commits since the previous version.
 
 ## More
 

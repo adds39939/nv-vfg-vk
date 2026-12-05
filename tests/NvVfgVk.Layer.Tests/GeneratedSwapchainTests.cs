@@ -148,6 +148,21 @@ public sealed class GeneratedSwapchainTests
         Assert.Contains("unsupported-format", run.Log, StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// HDR10 pictures (a game's own HDR, or nv-hdr-vk's when it is nearer the game) are left as they are, and the
+    /// reason says they are HDR rather than that the format is not taken: ten bits are, in SDR.
+    /// </summary>
+    [Fact]
+    public void HDR_pictures_are_left_as_the_game_made_them_and_the_reason_says_they_are_HDR()
+    {
+        var run = Host.Run(["--frames", "120", "--format", "hdr10", "--validate"], allowCannotRun: true);
+        var values = run.Values;
+        Assert.Equal(0, ProgramResult.Number(values, "swapchains_generated"));
+        Assert.Equal(0, ProgramResult.Number(values, "validation_messages"));
+        Assert.Contains("reason=hdr", run.Log, StringComparison.Ordinal);
+        Assert.DoesNotContain("unsupported-format", run.Log, StringComparison.Ordinal);
+    }
+
     [Fact]
     public void What_nvvfg_ctl_sets_while_the_game_runs_reaches_its_swapchain_and_the_menu_opens_on_it()
     {
