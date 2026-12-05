@@ -9,7 +9,8 @@ namespace NvVfgVk.Generation;
 /// A buffer the game's GPU work and CUDA both see: a <c>VkBuffer</c> with memory of its own, exported as an opaque file
 /// descriptor and imported into CUDA, where it is one device pointer. A frame lies in it pitch-linear, row after row
 /// <see cref="PitchBytes"/> apart, as VFG reads and writes frames and as <c>vkCmdCopyImageToBuffer</c> and
-/// <c>vkCmdCopyBufferToImage</c> lay them out with a row length of <see cref="RowTexels"/>.
+/// <c>vkCmdCopyBufferToImage</c> lay them out with a row length of <see cref="RowTexels"/>. A pixel is 4 bytes, or 8
+/// for the half floats of a 16-bit floating-point swapchain, which VFG is given only once they are turned into ten bits.
 /// </summary>
 public sealed unsafe class InteropBuffer : IDisposable
 {
@@ -23,13 +24,14 @@ public sealed unsafe class InteropBuffer : IDisposable
     private CudaMappedBuffer? _mapped;
     private long _allocationSize;
 
-    private InteropBuffer(GenerationDevice device, int width, int height, PixelFormat format)
+    private InteropBuffer(GenerationDevice device, int width, int height, PixelFormat format, int bytesPerPixel)
     {
         _device = device;
         Width = width;
         Height = height;
         Format = format;
-        PitchBytes = PitchOf(width);
+        BytesPerPixel = bytesPerPixel;
+        PitchBytes = PitchOf(width, bytesPerPixel);
         SizeBytes = (long)PitchBytes * height;
     }
 
@@ -39,12 +41,16 @@ public sealed unsafe class InteropBuffer : IDisposable
 
     public int Height { get; }
 
+    /// <summary>The format of the frame VFG is given; unknown for half floats, which it is not given as they are.</summary>
     public PixelFormat Format { get; }
+
+    /// <summary>4, or 8 for half floats.</summary>
+    public int BytesPerPixel { get; }
 
     public int PitchBytes { get; }
 
     /// <summary>The row length, in texels, of a copy between the buffer and an image.</summary>
-    public uint RowTexels => (uint)(PitchBytes / 4);
+    public uint RowTexels => (uint)(PitchBytes / BytesPerPixel);
 
     public long SizeBytes { get; }
 
@@ -63,20 +69,25 @@ public sealed unsafe class InteropBuffer : IDisposable
         Format = Format,
     };
 
-    /// <summary>The pitch of a 4-byte-per-pixel frame <paramref name="width"/> wide.</summary>
-    public static int PitchOf(int width) => (width * 4 + PitchAlignment - 1) / PitchAlignment * PitchAlignment;
+    /// <summary>The pitch of a frame <paramref name="width"/> wide of <paramref name="bytesPerPixel"/>-byte pixels.</summary>
+    public static int PitchOf(int width, int bytesPerPixel = 4) => (width * bytesPerPixel + PitchAlignment - 1) / PitchAlignment * PitchAlignment;
 
     /// <summary>
     /// Creates the buffer, shared by every queue family the device submits on, with memory that can be exported.
     /// CUDA does not see it until <see cref="ImportInto"/>.
     /// </summary>
     /// <exception cref="VulkanException">A Vulkan call failed. Nothing is left behind.</exception>
-    public static InteropBuffer Create(GenerationDevice device, int width, int height, PixelFormat format)
+    public static InteropBuffer Create(GenerationDevice device, int width, int height, PixelFormat format, int bytesPerPixel = 4)
     {
         ArgumentNullException.ThrowIfNull(device);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(width);
         ArgumentOutOfRangeException.ThrowIfNegativeOrZero(height);
-        var created = new InteropBuffer(device, width, height, format);
+        if (bytesPerPixel is not (4 or 8))
+        {
+            throw new ArgumentOutOfRangeException(nameof(bytesPerPixel), bytesPerPixel, "A pixel is 4 or 8 bytes.");
+        }
+
+        var created = new InteropBuffer(device, width, height, format, bytesPerPixel);
         try
         {
             created.Allocate();

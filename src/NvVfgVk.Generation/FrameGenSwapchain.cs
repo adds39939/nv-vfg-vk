@@ -145,7 +145,7 @@ public sealed unsafe partial class FrameGenSwapchain : IDisposable
     private VkHdrMetadataEXT _hdrMetadata;
     private bool _hdrMetadataPending;
 
-    private FrameGenSwapchain(GenerationDevice device, FrameGenSettings settings, VkSwapchainCreateInfoKHR* info, VkAllocationCallbacks* allocator, int proxyCount, PixelFormat format)
+    private FrameGenSwapchain(GenerationDevice device, FrameGenSettings settings, VkSwapchainCreateInfoKHR* info, VkAllocationCallbacks* allocator, int proxyCount, GenerationFormat format)
     {
         _device = device;
         _settings = settings;
@@ -153,7 +153,8 @@ public sealed unsafe partial class FrameGenSwapchain : IDisposable
         Width = (int)info->imageExtent.width;
         Height = (int)info->imageExtent.height;
         Format = info->imageFormat;
-        PixelFormat = format;
+        ColorSpace = info->imageColorSpace;
+        Encoding = format;
         _proxies = new DeviceImage[proxyCount];
         _proxyState = new ProxyState[proxyCount];
         _proxyInputValue = new ulong[proxyCount];
@@ -184,7 +185,10 @@ public sealed unsafe partial class FrameGenSwapchain : IDisposable
 
     public VkFormat Format { get; }
 
-    public PixelFormat PixelFormat { get; }
+    public VkColorSpaceKHR ColorSpace { get; }
+
+    /// <summary>What the frames are to VFG: the format it is given, and whether half floats are turned into it.</summary>
+    public GenerationFormat Encoding { get; }
 
     /// <summary>The real swapchain's present mode.</summary>
     public VkPresentModeKHR PresentMode { get; private set; }
@@ -239,9 +243,9 @@ public sealed unsafe partial class FrameGenSwapchain : IDisposable
             return "the device has no memory or timeline semaphores to share with CUDA";
         }
 
-        if (PixelFormatOf(info->imageFormat) == PixelFormat.Unknown)
+        if (GenerationFormat.Of(info->imageFormat, info->imageColorSpace) is null)
         {
-            return $"VFG does not take {info->imageFormat} (8-bit RGBA or BGRA, or 10-bit A2B10G10R10, only)";
+            return $"VFG does not take {info->imageFormat} in {info->imageColorSpace} (8-bit RGBA or BGRA, 10-bit A2B10G10R10 in SDR or HDR10, or 16-bit float)";
         }
 
         if (info->imageArrayLayers != 1)
@@ -283,15 +287,6 @@ public sealed unsafe partial class FrameGenSwapchain : IDisposable
         return null;
     }
 
-    /// <summary>The Core format of a swapchain format VFG takes, or <see cref="PixelFormat.Unknown"/>.</summary>
-    public static PixelFormat PixelFormatOf(VkFormat format) => format switch
-    {
-        VkFormat.R8G8B8A8Unorm or VkFormat.R8G8B8A8Srgb => PixelFormat.Rgba8,
-        VkFormat.B8G8R8A8Unorm or VkFormat.B8G8R8A8Srgb => PixelFormat.Bgra8,
-        VkFormat.A2B10G10R10UnormPack32 => PixelFormat.Rgb10A2,
-        _ => PixelFormat.Unknown,
-    };
-
     /// <summary>
     /// Makes the layer's images and buffers, then the real swapchain for <paramref name="info"/>'s surface (with
     /// <paramref name="oldReal"/> as its old swapchain), and starts the swapchain's threads. <see cref="Refusal"/> has
@@ -311,7 +306,9 @@ public sealed unsafe partial class FrameGenSwapchain : IDisposable
         ArgumentNullException.ThrowIfNull(device);
         ArgumentNullException.ThrowIfNull(settings);
         var proxyCount = (int)Math.Clamp(info->minImageCount, 3u, 8u);
-        var swapchain = new FrameGenSwapchain(device, settings, info, allocator, proxyCount, PixelFormatOf(info->imageFormat));
+        var format = GenerationFormat.Of(info->imageFormat, info->imageColorSpace)
+            ?? throw new ArgumentException($"VFG does not take {info->imageFormat} in {info->imageColorSpace}.", nameof(info));
+        var swapchain = new FrameGenSwapchain(device, settings, info, allocator, proxyCount, format);
         return swapchain.Build(info, oldReal, out result);
     }
 
@@ -535,16 +532,19 @@ public sealed unsafe partial class FrameGenSwapchain : IDisposable
 
     private void CreateBuffers()
     {
+        // Half floats are kept as they are, so that the game's own frames are shown untouched: VFG is given them in ten
+        // bits, and its frames are turned back into half floats.
+        var bufferFormat = Encoding.Half == HalfEncoding.None ? Encoding.Vfg : PixelFormat.Unknown;
         for (var i = 0; i < _inputs.Length; i++)
         {
-            _inputs[i] = InteropBuffer.Create(_device, Width, Height, PixelFormat);
+            _inputs[i] = InteropBuffer.Create(_device, Width, Height, bufferFormat, Encoding.BytesPerPixel);
         }
 
         foreach (var set in _outputs)
         {
             for (var i = 0; i < set.Length; i++)
             {
-                set[i] = InteropBuffer.Create(_device, Width, Height, PixelFormat);
+                set[i] = InteropBuffer.Create(_device, Width, Height, bufferFormat, Encoding.BytesPerPixel);
             }
         }
 

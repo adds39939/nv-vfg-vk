@@ -1,3 +1,4 @@
+using NvVfgVk.Core.Frames;
 using NvVfgVk.Core.Settings;
 using NvVfgVk.Core.Swapchains;
 using NvVfgVk.Cuda;
@@ -161,7 +162,7 @@ public sealed unsafe partial class FrameGenSwapchain
             _input!.ImportInto(cuda);
             _consumed!.ImportInto(cuda);
             _generated!.ImportInto(cuda);
-            var host = VfgHost.Create(cuda, Width, Height, PixelFormat, _settings.Log);
+            var host = VfgHost.Create(cuda, Width, Height, Encoding, _settings.Log);
             if (_stopping)
             {
                 host.Dispose();
@@ -169,7 +170,8 @@ public sealed unsafe partial class FrameGenSwapchain
             }
 
             Volatile.Write(ref _vfg, host);
-            _settings.Log?.Invoke($"frame generation set up for {Width}x{Height} {Format}, the real swapchain {PresentMode} with {_realImages.Length} images");
+            var converted = Encoding.Half == HalfEncoding.None ? "" : $", VFG given it as {Encoding.Vfg} ({Encoding.Half})";
+            _settings.Log?.Invoke($"frame generation set up for {Width}x{Height} {Format} in {ColorSpace}{converted}, the real swapchain {PresentMode} with {_realImages.Length} images");
         }
 #pragma warning disable CA1031 // Whatever went wrong, the game's frames go on being shown; the reason is reported.
         catch (Exception e)
@@ -281,7 +283,9 @@ public sealed unsafe partial class FrameGenSwapchain
         }
 
         var previous = pacing.LastInput;
+        var previousValue = pacing.LastInputValue;
         pacing.LastInput = frame.Input;
+        pacing.LastInputValue = frame.InputValue;
         var made = 0;
         var phase = GenerationPhase.Generating;
         var problem = GenerationProblem.None;
@@ -360,7 +364,7 @@ public sealed unsafe partial class FrameGenSwapchain
 
             try
             {
-                if (vfg!.Enqueue(_inputs[previous], _inputs[frame.Input], _outputs[set].AsSpan(0, made), timesteps[..made], _input!, frame.InputValue, _consumed!, _outputSetConsumed[set], _generated!, firstValue))
+                if (vfg!.Enqueue(_inputs[previous], previousValue, _inputs[frame.Input], _outputs[set].AsSpan(0, made), timesteps[..made], _input!, frame.InputValue, _consumed!, _outputSetConsumed[set], _generated!, firstValue))
                 {
                     pacing.SpanFrames.Enqueue(made);
                 }
@@ -622,6 +626,9 @@ public sealed unsafe partial class FrameGenSwapchain
 
         /// <summary>The input buffer of the frame prepared last: the frame before, for the next frame's generation.</summary>
         public int LastInput { get; set; } = -1;
+
+        /// <summary>The input value of that frame: which of the frames the buffer has held it is.</summary>
+        public ulong LastInputValue { get; set; }
 
         /// <summary>The input buffer of the frame shown last, held until the frame after is shown.</summary>
         public int HeldInput { get; set; } = -1;

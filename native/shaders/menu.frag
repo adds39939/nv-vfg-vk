@@ -4,7 +4,8 @@
 // blended over the picture as they are: in an SDR target that is how every toolkit draws. In an HDR10 target the
 // colour is first given the luminance the menu is set to and encoded as PQ, the form the picture underneath is in,
 // or the menu would be far too dim or (taken as PQ as it is) blinding. Blending then happens between PQ-encoded
-// values, which is close to blending by eye, as blending sRGB-encoded values is.
+// values, which is close to blending by eye, as blending sRGB-encoded values is. Into linear light (scRGB, or linear
+// BT.2020) the colour is decoded and given the menu's luminance, 1.0 being 80 nits, and blended as light is.
 
 layout(set = 0, binding = 0) uniform sampler2D atlas;   // R8G8B8A8_UNORM: Dear ImGui's glyphs, white with coverage in alpha
 
@@ -61,6 +62,19 @@ void main()
         return;
     }
 
+    // c.white is the menu's luminance over PQ's peak of 10,000 nits; linear light has 1.0 at 80 nits.
+    if (c.encoding == 3)
+    {
+        color = vec4(linear * (c.white * 125.0), encoded.a);
+        return;
+    }
+
     vec3 wide = vec3(dot(TO_2020_R, linear), dot(TO_2020_G, linear), dot(TO_2020_B, linear));
+    if (c.encoding == 4)
+    {
+        color = vec4(wide * (c.white * 125.0), encoded.a);
+        return;
+    }
+
     color = vec4(pqEncode(wide * c.white), encoded.a);
 }

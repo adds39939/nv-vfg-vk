@@ -84,9 +84,10 @@ that order:
 NV_VFG_VK=1 VK_INSTANCE_LAYERS=VK_LAYER_NVHDRVK_sdr_to_hdr:$VK_INSTANCE_LAYERS %command%
 ```
 
-With `NV_VFG_VK=1 NV_HDR_VK=1` instead, which of the two comes first is chance, and with nv-hdr-vk
-first no frames are generated. `$VK_INSTANCE_LAYERS` keeps any layers you name there for every
-game. A Windows game also needs what nv-hdr-vk needs for HDR, such as `PROTON_ENABLE_WAYLAND=1`.
+With `NV_VFG_VK=1 NV_HDR_VK=1` instead, which of the two comes first is chance. With nv-hdr-vk
+first, frames are generated from its HDR picture, with its menu in them. `$VK_INSTANCE_LAYERS`
+keeps any layers you name there for every game. A Windows game also needs what nv-hdr-vk needs for
+HDR, such as `PROTON_ENABLE_WAYLAND=1`.
 
 <p align="center">
   <a href="https://github.com/adds39939/nv-hdr-vk"><img src="assets/check-out-nv-hdr-vk.svg" alt="Check out nv-hdr-vk: RTX HDR for Linux" width="311" height="104"></a>
@@ -112,8 +113,10 @@ settings, and says what to fix. The layer's log is `~/.local/state/nv-vfg-vk/lay
 
 ## Limitations
 
-- Only SDR pictures have frames made: 8-bit RGBA or BGRA, or 10-bit A2B10G10R10, in the sRGB colour
-  space. Others, HDR among them, are shown as the game made them, and the menu says why.
+- Frames are made from 8-bit RGBA or BGRA in SDR, 10-bit A2B10G10R10 in SDR or HDR10, and 16-bit
+  float (scRGB, as from a Windows game's own HDR). VFG is given 16-bit float as HDR10, so what the
+  game shows beyond 10,000 nits or BT.2020's colours is held to them in the frames made. Other
+  pictures are shown as the game made them, and the menu says why.
 - The game's frame is shown after the frames made before it, so it reaches the display about one
   of its frames later.
 - A game faster than the display divided by the multiplier is held to that rate where the driver

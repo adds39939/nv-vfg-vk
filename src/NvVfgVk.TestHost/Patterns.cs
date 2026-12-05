@@ -68,4 +68,29 @@ internal static class Patterns
             _ => (1, 0, 1 - rising),
         };
     }
+
+    /// <summary>The white of <see cref="ToScRgb"/>: BT.2408's reference white, 203 nits, at scRGB's 80 nits to 1.0.</summary>
+    public const double ScRgbWhite = 203.0 / 80.0;
+
+    /// <summary>
+    /// An 8-bit BGRA picture of sRGB-encoded values as scRGB half floats (R, G, B, A from the low bits up): linear
+    /// light with BT.709's primaries, white at <see cref="ScRgbWhite"/>, as a game doing its own HDR in scRGB makes it.
+    /// </summary>
+    public static void ToScRgb(ReadOnlySpan<byte> bgra, Span<ulong> pixels)
+    {
+        ArgumentOutOfRangeException.ThrowIfLessThan(bgra.Length, pixels.Length * 4);
+        Span<ulong> levels = stackalloc ulong[256];
+        for (var i = 0; i < levels.Length; i++)
+        {
+            var v = i / 255.0;
+            var linear = v <= 0.04045 ? v / 12.92 : Math.Pow((v + 0.055) / 1.055, 2.4);
+            levels[i] = BitConverter.HalfToUInt16Bits((Half)(linear * ScRgbWhite));
+        }
+
+        var one = (ulong)BitConverter.HalfToUInt16Bits((Half)1.0);
+        for (var i = 0; i < pixels.Length; i++)
+        {
+            pixels[i] = levels[bgra[(i * 4) + 2]] | (levels[bgra[(i * 4) + 1]] << 16) | (levels[bgra[i * 4]] << 32) | (one << 48);
+        }
+    }
 }

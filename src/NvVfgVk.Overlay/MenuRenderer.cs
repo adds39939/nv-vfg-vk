@@ -18,6 +18,12 @@ public enum MenuEncoding
 
     /// <summary>HDR10: BT.2020 primaries, PQ-encoded. Colours are given the menu's luminance and encoded.</summary>
     Hdr10 = 2,
+
+    /// <summary>scRGB: linear light with BT.709 primaries, 1.0 at 80 nits. Colours are decoded and given the menu's luminance.</summary>
+    ScRgb = 3,
+
+    /// <summary>Linear light with BT.2020 primaries, 1.0 at 80 nits. Colours are decoded, given the menu's luminance and widened.</summary>
+    LinearBt2020 = 4,
 }
 
 /// <summary>
@@ -48,7 +54,7 @@ internal struct MenuConstants
 /// dispatchable: the caller gives <see cref="Record"/> a command buffer it has begun, and ends and submits it.
 /// <para>
 /// The menu is drawn in the pictures' own colours (<see cref="MenuEncoding"/>): into HDR10 its sRGB colours go as
-/// BT.2020 PQ with white at the luminance <see cref="Record"/> is given.
+/// BT.2020 PQ with white at the luminance <see cref="Record"/> is given, and into linear light at that luminance.
 /// </para>
 /// <para>
 /// Everything a frame needs lives once for each picture (vertices, indices, the bytes of a texture on their way to

@@ -6,14 +6,15 @@ namespace NvVfgVk.Cuda.Kernels;
 
 /// <summary>
 /// The kernels in native/kernels, loaded from the PTX embedded in this assembly: test pattern, blend, format
-/// conversion, YCbCr 4:2:0 and packed 4:2:2 to RGB, the capture cadence metric and a GPU delay. Each Enqueue method validates its frames on the host, launches on the given stream
+/// conversion, half-float frames to and from RGB10A2, YCbCr 4:2:0 and packed 4:2:2 to RGB, the capture cadence metric and a
+/// GPU delay. Each Enqueue method validates its frames on the host, launches on the given stream
 /// and returns; none waits on <see cref="GpuFrame.Ready"/> (callers that need it do <see cref="CudaStream.Wait(in GpuSignal)"/>).
 /// Allocation-free per call.
 /// </summary>
 public sealed unsafe class ImageKernels : IDisposable
 {
     /// <summary>Embedded module names (native/kernels/*.cu).</summary>
-    public static readonly IReadOnlyList<string> ModuleNames = ["blend", "cadence", "convert", "pattern", "util", "yuv"];
+    public static readonly IReadOnlyList<string> ModuleNames = ["blend", "cadence", "convert", "hdr", "pattern", "util", "yuv"];
 
     private static readonly CudaDim3 _block = new(32, 8);
 
@@ -29,6 +30,8 @@ public sealed unsafe class ImageKernels : IDisposable
     private readonly CudaKernel _yuvToRgb;
     private readonly CudaKernel _yuyvToRgb;
     private readonly CudaKernel _cadence;
+    private readonly CudaKernel _halfToRgb10A2;
+    private readonly CudaKernel _rgb10A2ToHalf;
 
     private ImageKernels(CudaModule[] modules)
     {
@@ -38,6 +41,7 @@ public sealed unsafe class ImageKernels : IDisposable
         var blend = Module("blend");
         var cadence = Module("cadence");
         var convert = Module("convert");
+        var hdr = Module("hdr");
         var pattern = Module("pattern");
         var util = Module("util");
         var yuv = Module("yuv");
@@ -52,6 +56,8 @@ public sealed unsafe class ImageKernels : IDisposable
         _yuvToRgb = yuv.GetKernel("nvvfg_yuv420_to_rgb");
         _yuyvToRgb = yuv.GetKernel("nvvfg_yuyv_to_rgb");
         _cadence = cadence.GetKernel("nvvfg_cadence_metric");
+        _halfToRgb10A2 = hdr.GetKernel("nvvfg_half_to_rgb10a2");
+        _rgb10A2ToHalf = hdr.GetKernel("nvvfg_rgb10a2_to_half");
     }
 
     private static int ModuleIndex(string name)
@@ -231,6 +237,63 @@ public sealed unsafe class ImageKernels : IDisposable
     }
 
     /// <summary>
+    /// Turns the half-float frame at <paramref name="source"/> (<c>R16G16B16A16_SFLOAT</c>, pitch-linear,
+    /// <paramref name="sourcePitch"/> bytes a row) into <paramref name="destination"/>, an RGB10A2 frame of the same size,
+    /// as <see cref="HalfConversion.Encode"/> does: <paramref name="toVfg"/> is its <see cref="HalfConversion.ToVfg"/>
+    /// and <paramref name="thresholds"/> the device address of its <see cref="HalfConversion.Thresholds"/>
+    /// (<see cref="HalfConversion.Codes"/> 64-bit values). Allocation-free.
+    /// </summary>
+    public void EnqueueHalfToRgb10A2(CudaStream stream, ulong source, int sourcePitch, in GpuFrame destination, in HalfMatrix toVfg, ulong thresholds)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        FrameChecks.ValidateCudaImage(destination, nameof(destination));
+        if (destination.Format != PixelFormat.Rgb10A2)
+        {
+            ThrowHalfFormat(destination.Format);
+        }
+
+        ValidateHalf(source, sourcePitch, destination.Width, thresholds);
+        var src = source;
+        var srcPitch = (uint)sourcePitch;
+        var dst = destination.Address + destination.Offset;
+        var dstPitch = (uint)destination.PitchBytes;
+        var width = destination.Width;
+        var height = destination.Height;
+        var matrix = toVfg;
+        var table = thresholds;
+        var args = stackalloc void*[8] { &src, &srcPitch, &dst, &dstPitch, &width, &height, &matrix, &table };
+        _halfToRgb10A2.Launch(stream, Grid(width, height), _block, 0, args);
+    }
+
+    /// <summary>
+    /// Turns the RGB10A2 frame <paramref name="source"/> into the half-float frame at <paramref name="destination"/>
+    /// (pitch-linear, <paramref name="destinationPitch"/> bytes a row, the same size), as
+    /// <see cref="HalfConversion.Decode"/> does: <paramref name="fromVfg"/> is its <see cref="HalfConversion.FromVfg"/>
+    /// and <paramref name="values"/> the device address of its <see cref="HalfConversion.Values"/>. Allocation-free.
+    /// </summary>
+    public void EnqueueRgb10A2ToHalf(CudaStream stream, in GpuFrame source, ulong destination, int destinationPitch, in HalfMatrix fromVfg, ulong values)
+    {
+        ArgumentNullException.ThrowIfNull(stream);
+        FrameChecks.ValidateCudaImage(source, nameof(source));
+        if (source.Format != PixelFormat.Rgb10A2)
+        {
+            ThrowHalfFormat(source.Format);
+        }
+
+        ValidateHalf(destination, destinationPitch, source.Width, values);
+        var src = source.Address + source.Offset;
+        var srcPitch = (uint)source.PitchBytes;
+        var dst = destination;
+        var dstPitch = (uint)destinationPitch;
+        var width = source.Width;
+        var height = source.Height;
+        var matrix = fromVfg;
+        var table = values;
+        var args = stackalloc void*[8] { &src, &srcPitch, &dst, &dstPitch, &width, &height, &matrix, &table };
+        _rgb10A2ToHalf.Launch(stream, Grid(width, height), _block, 0, args);
+    }
+
+    /// <summary>
     /// Converts the 4:2:0 YCbCr image <paramref name="source"/> into <paramref name="destination"/> (pitch-linear RGBA8 or
     /// RGB10A2 of the same size) by <paramref name="conversion"/>: chroma upsampled bilinearly at its siting, then the
     /// stream's matrix and range in exact integer arithmetic (native/kernels/yuv.cu). Allocation-free.
@@ -355,6 +418,14 @@ public sealed unsafe class ImageKernels : IDisposable
     private static CudaDim3 Grid(int width, int height) =>
         new((uint)((width + (int)_block.X - 1) / (int)_block.X), (uint)((height + (int)_block.Y - 1) / (int)_block.Y));
 
+    private static void ValidateHalf(ulong half, int pitch, int width, ulong table)
+    {
+        if (half == 0 || table == 0 || (half & 7) != 0 || (table & 7) != 0 || (pitch & 7) != 0 || pitch < 8L * width)
+        {
+            ThrowHalf(half, pitch, width, table);
+        }
+    }
+
     private static bool SameShape(in GpuFrame a, in GpuFrame b) =>
         a.Width == b.Width && a.Height == b.Height && a.Format == b.Format;
 
@@ -376,6 +447,14 @@ public sealed unsafe class ImageKernels : IDisposable
             ThrowPlanes(source);
         }
     }
+
+    [DoesNotReturn]
+    private static void ThrowHalfFormat(PixelFormat format) =>
+        throw new ArgumentException($"Half-float frames go to and from RGB10A2 only, not {format}.");
+
+    [DoesNotReturn]
+    private static void ThrowHalf(ulong half, int pitch, int width, ulong table) =>
+        throw new ArgumentException($"Invalid half-float frame or table: address 0x{half:x}, pitch {pitch} for width {width}, table 0x{table:x} (8-byte aligned, 8 bytes a pixel).");
 
     [DoesNotReturn]
     private static void ThrowYuvOutput(PixelFormat destination, PixelFormat conversion) =>

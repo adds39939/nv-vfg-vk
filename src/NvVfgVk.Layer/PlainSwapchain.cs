@@ -137,8 +137,17 @@ internal sealed unsafe class PlainSwapchain : MenuHost
         (VkFormat.A2B10G10R10UnormPack32 or VkFormat.A2R10G10B10UnormPack32, VkColorSpaceKHR.SrgbNonLinear) => MenuEncoding.SrgbEncoded,
         (VkFormat.B8G8R8A8Srgb or VkFormat.R8G8B8A8Srgb or VkFormat.A8B8G8R8SrgbPack32, VkColorSpaceKHR.SrgbNonLinear) => MenuEncoding.SrgbFormat,
 
-        // A game that does its own HDR: the menu goes in at BT.2408's reference white, or at the brightness set.
-        (VkFormat.A2B10G10R10UnormPack32 or VkFormat.A2R10G10B10UnormPack32, VkColorSpaceKHR.Hdr10St2084EXT) => MenuEncoding.Hdr10,
+        // A game that does its own HDR: the menu goes in at BT.2408's reference white, or at the brightness set. Wine's
+        // Wayland driver presents a game's HDR10 and scRGB as PASS_THROUGH, handing the compositor the colour space
+        // itself; eight bits of it are SDR.
+        (VkFormat.A2B10G10R10UnormPack32 or VkFormat.A2R10G10B10UnormPack32, VkColorSpaceKHR.Hdr10St2084EXT or VkColorSpaceKHR.PassThroughEXT) => MenuEncoding.Hdr10,
+        (VkFormat.B8G8R8A8Unorm or VkFormat.R8G8B8A8Unorm, VkColorSpaceKHR.PassThroughEXT) => MenuEncoding.SrgbEncoded,
+        (VkFormat.B8G8R8A8Srgb or VkFormat.R8G8B8A8Srgb, VkColorSpaceKHR.PassThroughEXT) => MenuEncoding.SrgbFormat,
+
+        // Half floats: scRGB (linear BT.709, 1.0 at 80 nits), linear BT.2020, or values already encoded.
+        (VkFormat.R16G16B16A16Sfloat, VkColorSpaceKHR.ExtendedSrgbLinearEXT or VkColorSpaceKHR.Bt709LinearEXT or VkColorSpaceKHR.PassThroughEXT) => MenuEncoding.ScRgb,
+        (VkFormat.R16G16B16A16Sfloat, VkColorSpaceKHR.Bt2020LinearEXT) => MenuEncoding.LinearBt2020,
+        (VkFormat.R16G16B16A16Sfloat, VkColorSpaceKHR.SrgbNonLinear) => MenuEncoding.SrgbEncoded,
         _ => null,
     };
 

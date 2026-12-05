@@ -138,8 +138,9 @@ public class DoctorCommandTests
     }
 
     /// <summary>
-    /// With nv-hdr-vk installed as well, doctor gives the launch options that have both in the order that works: this
-    /// layer turned on by its variable, nv-hdr-vk named in <c>VK_INSTANCE_LAYERS</c>, which puts it below.
+    /// With nv-hdr-vk installed as well, doctor gives the launch options that have both in the order it recommends:
+    /// this layer turned on by its variable, nv-hdr-vk named in <c>VK_INSTANCE_LAYERS</c>, which puts it below. It
+    /// says what the other order does.
     /// </summary>
     [Fact]
     public void With_nv_hdr_vk_installed_too_the_launch_options_for_both_are_given()
@@ -155,7 +156,7 @@ public class DoctorCommandTests
         Assert.Contains(
             Note("nv-hdr-vk is installed too. For both in one game, frames generated first and each of them converted to HDR, its launch options: "
                 + "NV_VFG_VK=1 VK_INSTANCE_LAYERS=VK_LAYER_NVHDRVK_sdr_to_hdr:$VK_INSTANCE_LAYERS %command%. "
-                + "Turned on by their own variables, which of the two is nearer the game is chance, and below nv-hdr-vk this layer gets HDR pictures and generates no frames"),
+                + "Turned on by their own variables, which of the two is nearer the game is chance. Below nv-hdr-vk this layer generates frames from its HDR10 pictures, with nv-hdr-vk's menu in them"),
             said,
             StringComparison.Ordinal);
     }

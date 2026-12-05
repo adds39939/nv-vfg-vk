@@ -1,5 +1,6 @@
 using NvVfgVk.Core.Frames;
 using NvVfgVk.Cuda;
+using NvVfgVk.Cuda.Kernels;
 using NvVfgVk.Vfx;
 
 namespace NvVfgVk.Generation;
@@ -19,6 +20,7 @@ internal sealed class VfgHost : IDisposable
     private readonly int _width;
     private readonly int _height;
     private readonly PixelFormat _format;
+    private readonly HalfStage? _half;
     private readonly Action<string>? _log;
     private VfgEffect? _effect;
     private bool _effectShotChange;
@@ -30,7 +32,7 @@ internal sealed class VfgHost : IDisposable
     private bool _failedShotChange;
     private string? _failure;
 
-    private VfgHost(CudaContext cuda, CudaStream stream, CudaSpanTimerRing timer, int width, int height, PixelFormat format, Action<string>? log)
+    private VfgHost(CudaContext cuda, CudaStream stream, CudaSpanTimerRing timer, int width, int height, PixelFormat format, HalfStage? half, Action<string>? log)
     {
         _cuda = cuda;
         _stream = stream;
@@ -38,6 +40,7 @@ internal sealed class VfgHost : IDisposable
         _width = width;
         _height = height;
         _format = format;
+        _half = half;
         _log = log;
     }
 
@@ -53,17 +56,27 @@ internal sealed class VfgHost : IDisposable
     /// <summary>Why VFG cannot be used with what is asked; null when it can, or is loading.</summary>
     public string? Failure => _failure;
 
-    public static VfgHost Create(CudaContext cuda, int width, int height, PixelFormat format, Action<string>? log)
+    /// <summary>
+    /// A host for frames of <paramref name="format"/>: for half floats, with what turns them into the ten bits VFG is
+    /// given and its frames back.
+    /// </summary>
+    public static VfgHost Create(CudaContext cuda, int width, int height, GenerationFormat format, Action<string>? log)
     {
         ArgumentNullException.ThrowIfNull(cuda);
         cuda.EnsureCurrent();
         var stream = CudaStream.Create(cuda, CudaStreamPriority.High);
+        CudaSpanTimerRing? timer = null;
+        HalfStage? half = null;
         try
         {
-            return new VfgHost(cuda, stream, CudaSpanTimerRing.Create(cuda, 32), width, height, format, log);
+            timer = CudaSpanTimerRing.Create(cuda, 32);
+            half = format.Half == HalfEncoding.None ? null : HalfStage.Create(cuda, stream, width, height, format.Half);
+            return new VfgHost(cuda, stream, timer, width, height, format.Vfg, half, log);
         }
         catch
         {
+            half?.Dispose();
+            timer?.Dispose();
             stream.Dispose();
             throw;
         }
@@ -105,7 +118,8 @@ internal sealed class VfgHost : IDisposable
     }
 
     /// <summary>
-    /// Enqueues the frames between <paramref name="previous"/> and <paramref name="current"/> at
+    /// Enqueues the frames between <paramref name="previous"/> (which held the frame of input value
+    /// <paramref name="previousValue"/>) and <paramref name="current"/> at
     /// <paramref name="timesteps"/> into <paramref name="outputs"/>, after the stream has waited for
     /// <paramref name="input"/> to reach <paramref name="inputValue"/> (the current frame is copied) and
     /// <paramref name="consumed"/> to reach <paramref name="outputsFreeValue"/> (the outputs' last frames are shown).
@@ -115,6 +129,7 @@ internal sealed class VfgHost : IDisposable
     /// </summary>
     public bool Enqueue(
         InteropBuffer previous,
+        ulong previousValue,
         InteropBuffer current,
         ReadOnlySpan<InteropBuffer> outputs,
         ReadOnlySpan<float> timesteps,
@@ -139,12 +154,24 @@ internal sealed class VfgHost : IDisposable
         _timer.Begin(_stream);
         try
         {
-            effect.Bind(VfgEffect.Previous, previous.Frame);
-            effect.Bind(VfgEffect.Current, current.Frame);
+            if (_half is { } half)
+            {
+                // Half floats: VFG is given both frames in ten bits, and each frame it makes is turned back into the
+                // output buffer before it is said to be done. The GPU time measured includes the turning.
+                effect.Bind(VfgEffect.Previous, half.Given(_stream, previous, previousValue, -1, out var slot));
+                effect.Bind(VfgEffect.Current, half.Given(_stream, current, inputValue, slot, out _));
+            }
+            else
+            {
+                effect.Bind(VfgEffect.Previous, previous.Frame);
+                effect.Bind(VfgEffect.Current, current.Frame);
+            }
+
             for (var i = 0; i < outputs.Length; i++)
             {
-                effect.Bind(VfgEffect.Output, outputs[i].Frame);
+                effect.Bind(VfgEffect.Output, _half is null ? outputs[i].Frame : _half.Made);
                 effect.Run(timesteps[i], shotChange: false);
+                _half?.Return(_stream, outputs[i]);
                 if (i == outputs.Length - 1)
                 {
                     _timer.End(_stream);
@@ -204,6 +231,7 @@ internal sealed class VfgHost : IDisposable
 
         _effect?.Dispose();
         _effect = null;
+        _half?.Dispose();
         _timer.Dispose();
         _stream.Dispose();
     }
@@ -259,5 +287,119 @@ internal sealed class VfgHost : IDisposable
         _failedKey = _loadingKey;
         _failedShotChange = _loadingShotChange;
         _log?.Invoke($"{_failure} ({_loadingKey})");
+    }
+
+    /// <summary>
+    /// What VFG needs for a swapchain of half floats, all enqueued on its stream: the kernels, the conversion's tables
+    /// on the GPU, two frames of ten bits for the frames it is given, and one for the frame it is making, which is
+    /// turned back into half floats in the output buffer before the next is made. A frame given is turned into ten bits
+    /// once: the frame before is nearly always the one given as the current frame the time before.
+    /// </summary>
+    private sealed unsafe class HalfStage : IDisposable
+    {
+        private readonly ImageKernels _kernels;
+        private readonly CudaDeviceBuffer _tables;
+        private readonly HalfMatrix _toVfg;
+        private readonly HalfMatrix _fromVfg;
+        private readonly CudaDeviceBuffer[] _given;
+        private readonly InteropBuffer?[] _givenFrom = new InteropBuffer?[2];
+        private readonly ulong[] _givenValue = new ulong[2];
+        private readonly CudaDeviceBuffer _made;
+
+        private HalfStage(ImageKernels kernels, CudaDeviceBuffer tables, HalfConversion conversion, CudaDeviceBuffer[] given, CudaDeviceBuffer made)
+        {
+            _kernels = kernels;
+            _tables = tables;
+            _toVfg = HalfMatrix.Of(conversion.ToVfg);
+            _fromVfg = HalfMatrix.Of(conversion.FromVfg);
+            _given = given;
+            _made = made;
+        }
+
+        /// <summary>The frame VFG writes the frame it makes into.</summary>
+        public GpuFrame Made => _made.AsFrame();
+
+        private ulong Thresholds => _tables.Address;
+
+        private ulong Values => _tables.Address + (HalfConversion.Codes * sizeof(long));
+
+        public static HalfStage Create(CudaContext cuda, CudaStream stream, int width, int height, HalfEncoding encoding)
+        {
+            var conversion = HalfConversion.For(encoding);
+            var made = new List<IDisposable>();
+            try
+            {
+                var kernels = ImageKernels.Load(cuda);
+                made.Add(kernels);
+                var tables = CudaDeviceBuffer.Allocate(cuda, 2L * HalfConversion.Codes * sizeof(long));
+                made.Add(tables);
+                fixed (long* thresholds = conversion.Thresholds)
+                fixed (long* values = conversion.Values)
+                {
+                    stream.CopyFromHostAsync(tables.Address, thresholds, HalfConversion.Codes * sizeof(long));
+                    stream.CopyFromHostAsync(tables.Address + (HalfConversion.Codes * sizeof(long)), values, HalfConversion.Codes * sizeof(long));
+                    stream.Synchronize();
+                }
+
+                var given = new CudaDeviceBuffer[2];
+                for (var i = 0; i < given.Length; i++)
+                {
+                    given[i] = CudaDeviceBuffer.AllocateImage(cuda, width, height, PixelFormat.Rgb10A2);
+                    made.Add(given[i]);
+                }
+
+                var output = CudaDeviceBuffer.AllocateImage(cuda, width, height, PixelFormat.Rgb10A2);
+                return new HalfStage(kernels, tables, conversion, given, output);
+            }
+            catch
+            {
+                foreach (var item in made)
+                {
+                    item.Dispose();
+                }
+
+                throw;
+            }
+        }
+
+        /// <summary>
+        /// The frame <paramref name="buffer"/> holds (input value <paramref name="value"/>) in ten bits: turned now, into
+        /// the slot that is not <paramref name="avoid"/>, unless one holds it already. <paramref name="slot"/> says which.
+        /// </summary>
+        public GpuFrame Given(CudaStream stream, InteropBuffer buffer, ulong value, int avoid, out int slot)
+        {
+            for (var i = 0; i < _given.Length; i++)
+            {
+                if (value != 0 && _givenValue[i] == value && ReferenceEquals(_givenFrom[i], buffer))
+                {
+                    slot = i;
+                    return _given[i].AsFrame();
+                }
+            }
+
+            slot = avoid == 0 ? 1 : 0;
+            var frame = _given[slot].AsFrame();
+            _kernels.EnqueueHalfToRgb10A2(stream, buffer.CudaAddress, buffer.PitchBytes, frame, _toVfg, Thresholds);
+            _givenFrom[slot] = buffer;
+            _givenValue[slot] = value;
+            return frame;
+        }
+
+        /// <summary>The frame VFG made, back into half floats in <paramref name="output"/>.</summary>
+        public void Return(CudaStream stream, InteropBuffer output) =>
+            _kernels.EnqueueRgb10A2ToHalf(stream, _made.AsFrame(), output.CudaAddress, output.PitchBytes, _fromVfg, Values);
+
+        /// <summary>Frees everything. Nothing enqueued may still be running.</summary>
+        public void Dispose()
+        {
+            _made.Dispose();
+            foreach (var buffer in _given)
+            {
+                buffer.Dispose();
+            }
+
+            _tables.Dispose();
+            _kernels.Dispose();
+        }
     }
 }

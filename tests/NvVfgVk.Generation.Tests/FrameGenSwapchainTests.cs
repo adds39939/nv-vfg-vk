@@ -63,7 +63,7 @@ public sealed unsafe class FrameGenSwapchainTests : IDisposable
     [Fact]
     public void A_format_VFG_does_not_take_is_refused()
     {
-        var info = _rig.SwapchainInfo(VkFormat.R16G16B16A16Sfloat, VkPresentModeKHR.Fifo);
+        var info = _rig.SwapchainInfo(VkFormat.A2R10G10B10UnormPack32, VkPresentModeKHR.Fifo);
 
         Assert.Contains("VFG does not take", FrameGenSwapchain.Refusal(_rig.Generation, &info));
     }

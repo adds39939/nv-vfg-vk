@@ -449,7 +449,7 @@ internal static class DoctorCommand
         if (names.Contains(LayerInstall.HdrLayerName))
         {
             report.Note($"nv-hdr-vk is installed too. For both in one game, frames generated first and each of them converted to HDR, its launch options: {LayerInstall.WithHdrLaunchOptions}. "
-                + "Turned on by their own variables, which of the two is nearer the game is chance, and below nv-hdr-vk this layer gets HDR pictures and generates no frames");
+                + "Turned on by their own variables, which of the two is nearer the game is chance. Below nv-hdr-vk this layer generates frames from its HDR10 pictures, with nv-hdr-vk's menu in them");
         }
     }
 

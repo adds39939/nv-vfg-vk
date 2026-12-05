@@ -149,18 +149,96 @@ public sealed class GeneratedSwapchainTests
     }
 
     /// <summary>
-    /// HDR10 pictures (a game's own HDR, or nv-hdr-vk's when it is nearer the game) are left as they are, and the
-    /// reason says they are HDR rather than that the format is not taken: ten bits are, in SDR.
+    /// HDR10 pictures, a game's own HDR or nv-hdr-vk's when it is nearer the game, have frames made from them as they
+    /// are: VFG makes frames between ten-bit codes, whatever they encode.
     /// </summary>
     [Fact]
-    public void HDR_pictures_are_left_as_the_game_made_them_and_the_reason_says_they_are_HDR()
+    public void HDR10_pictures_have_frames_made()
     {
-        var run = Host.Run(["--frames", "120", "--format", "hdr10", "--validate"], allowCannotRun: true);
+        var run = Host.Run(["--seconds", Seconds, "--format", "hdr10", "--validate"], allowCannotRun: true);
+        var values = run.Values;
+        Generated(values);
+        Assert.Equal(0, ProgramResult.Number(values, "validation_messages"));
+        Assert.True(ProgramResult.Number(values, "frames_generated") > 0, run.Log);
+    }
+
+    /// <summary>
+    /// Half floats in scRGB, as a Windows game doing its own HDR presents them, have frames made: VFG is given them as
+    /// HDR10, and the frames it makes are turned back into half floats.
+    /// </summary>
+    [Fact]
+    public void ScRGB_pictures_have_frames_made_from_them_as_HDR10()
+    {
+        var run = Host.Run(["--seconds", Seconds, "--format", "scrgb", "--validate"], allowCannotRun: true);
+        var values = run.Values;
+        Generated(values);
+        Assert.Equal(0, ProgramResult.Number(values, "validation_messages"));
+        Assert.True(ProgramResult.Number(values, "frames_generated") > 0, run.Log);
+        Assert.Contains("VFG given it as Rgb10A2 (LinearBt709)", run.Log, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// HDR that frame generation does not take (HLG) is left as the game made it, and the reason says it is HDR
+    /// rather than that the format is not taken: the same format in HDR10 is.
+    /// </summary>
+    [Fact]
+    public void HDR_frame_generation_does_not_take_is_left_as_the_game_made_it_and_the_reason_says_it_is_HDR()
+    {
+        var run = Host.Run(["--frames", "120", "--format", "hlg", "--validate"], allowCannotRun: true);
         var values = run.Values;
         Assert.Equal(0, ProgramResult.Number(values, "swapchains_generated"));
         Assert.Equal(0, ProgramResult.Number(values, "validation_messages"));
         Assert.Contains("reason=hdr", run.Log, StringComparison.Ordinal);
         Assert.DoesNotContain("unsupported-format", run.Log, StringComparison.Ordinal);
+    }
+
+    /// <summary>The menu is drawn into scRGB pictures, as linear light, and frames are still made with it in them.</summary>
+    [Fact]
+    public void The_menu_opens_on_scRGB_pictures_that_have_frames_made()
+    {
+        Artifacts.NeedCli();
+        using var host = Host.Start(["--seconds", "30", "--format", "scrgb"], out var environment);
+        try
+        {
+            var pid = host.Id.ToString(CultureInfo.InvariantCulture);
+            ProgramResult Try(params string[] arguments) => Artifacts.Run(Artifacts.Cli, ["ctl", "--pid", pid, .. arguments], environment, 20);
+            string Until(string what, Func<string, bool> done)
+            {
+                var started = Stopwatch.GetTimestamp();
+                var status = "";
+                while (Stopwatch.GetElapsedTime(started) < TimeSpan.FromSeconds(15))
+                {
+                    Assert.False(host.HasExited, $"the host stopped while waiting for {what}");
+                    var asked = Try("status");
+                    status = asked.Output + asked.Error;
+                    if (asked.ExitCode == 0 && done(status))
+                    {
+                        return status;
+                    }
+
+                    Thread.Sleep(250);
+                }
+
+                Assert.Fail($"not {what} after 15 s:\n{status}");
+                return status;
+            }
+
+            Until("generating", s => s.Contains("vfg=generating", StringComparison.Ordinal));
+            var opened = Try("menu", "open");
+            Assert.True(opened.ExitCode == 0, opened.Output + opened.Error);
+            var drawn = Until("drawing the menu", s => s.Contains("menu=open", StringComparison.Ordinal) && ProgramResult.Values(s).TryGetValue("menu_frames", out var n) && long.Parse(n, CultureInfo.InvariantCulture) > 30);
+            Assert.DoesNotContain("menu_problem", drawn, StringComparison.Ordinal);
+            Assert.Contains("vfg=generating", drawn, StringComparison.Ordinal);
+        }
+        finally
+        {
+            if (!host.HasExited)
+            {
+                host.Kill(entireProcessTree: true);
+            }
+
+            host.WaitForExit();
+        }
     }
 
     [Fact]

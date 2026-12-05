@@ -181,16 +181,19 @@ internal static unsafe class SwapchainHooks
         return detail is null ? VfgRefusal.None : VfgRefusal.NoDeviceSupport;
     }
 
-    /// <summary>The formats frames are generated in: 8 bits a channel of RGBA or BGRA, and 10 bits of SDR as A2B10G10R10 (<see cref="FrameGenSwapchain.PixelFormatOf"/>).</summary>
     /// <summary>
     /// An HDR colour space: the game's own HDR, or the HDR10 swapchain nv-hdr-vk makes of the game's when it is nearer
-    /// the game than this layer.
+    /// the game than this layer. What says the pictures are HDR when they are in a format frames are not generated in.
     /// </summary>
     internal static bool IsHdr(VkColorSpaceKHR colorSpace) => colorSpace is VkColorSpaceKHR.Hdr10St2084EXT or VkColorSpaceKHR.Hdr10HlgEXT
-        or VkColorSpaceKHR.ExtendedSrgbLinearEXT or VkColorSpaceKHR.ExtendedSrgbNonLinearEXT or VkColorSpaceKHR.Bt2020LinearEXT;
+        or VkColorSpaceKHR.ExtendedSrgbLinearEXT or VkColorSpaceKHR.ExtendedSrgbNonLinearEXT or VkColorSpaceKHR.Bt2020LinearEXT
+        or VkColorSpaceKHR.Bt709LinearEXT or VkColorSpaceKHR.DolbyVisionEXT;
 
-    internal static bool TakesFormat(VkFormat format, VkColorSpaceKHR colorSpace) =>
-        colorSpace == VkColorSpaceKHR.SrgbNonLinear && FrameGenSwapchain.PixelFormatOf(format) != PixelFormat.Unknown;
+    /// <summary>
+    /// The formats frames are generated in (<see cref="GenerationFormat.Of"/>): 8 bits a channel of RGBA or BGRA, 10 bits
+    /// of A2B10G10R10 in SDR or HDR10, and half floats in scRGB, linear BT.2020 or SDR.
+    /// </summary>
+    internal static bool TakesFormat(VkFormat format, VkColorSpaceKHR colorSpace) => GenerationFormat.Of(format, colorSpace) is not null;
 
     /// <summary>Frame generation's view of the device, made once; null with why when the device does not tell which GPU it is.</summary>
     private static GenerationDevice? EnsureGeneration(DeviceState state, out string? why)

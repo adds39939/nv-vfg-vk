@@ -44,8 +44,9 @@ public enum VfgRefusal
     PassThrough,
 
     /// <summary>
-    /// The pictures are HDR: the game's own HDR, or nv-hdr-vk's when it is nearer the game than this layer. Frame
-    /// generation takes SDR.
+    /// The pictures are HDR in a format frame generation does not take: HLG, or ten bits other than A2B10G10R10, say.
+    /// HDR10 in A2B10G10R10 (the game's own, or nv-hdr-vk's when it is nearer the game than this layer) and half floats
+    /// are taken.
     /// </summary>
     Hdr,
 }
@@ -163,7 +164,7 @@ public static class VfgRefusals
     {
         VfgRefusal.NoSdk => "Run nvvfg install with a release's sdk/ beside it, or set NV_VFG_VK_SDK to the SDK's directory.",
         VfgRefusal.SdkFailed => "nvvfg doctor says why the SDK cannot be used.",
-        VfgRefusal.Hdr => "Switch the game's own HDR off. With nv-hdr-vk, start the game with the launch options nvvfg doctor gives, which put nv-hdr-vk below this layer.",
+        VfgRefusal.Hdr => "Set the game's HDR to HDR10 or scRGB, where it offers them, or switch it off.",
         _ => "",
     };
 
@@ -185,7 +186,7 @@ public static class VfgRefusals
         VfgRefusal.SdkFailed => "The VFX SDK could not be loaded, or Video Frame Generation could not be set up; the log says why.",
         VfgRefusal.SetupFailed => "Creating the layer's own images or swapchain failed; the log has the Vulkan error.",
         VfgRefusal.PassThrough => "NV_VFG_VK_PASS_THROUGH is set: the layer is loaded and does nothing.",
-        VfgRefusal.Hdr => "The pictures are HDR, and Video Frame Generation is given SDR only.",
+        VfgRefusal.Hdr => "The pictures are HDR in a format Video Frame Generation is not given (HDR10 and 16-bit float are).",
         _ => "Unknown.",
     };
 }
